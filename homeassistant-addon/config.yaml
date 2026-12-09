@@ -1,5 +1,5 @@
 name: aula-mcp
-version: "1.0.7"
+version: "1.0.7-homelab.1"
 slug: aula_mcp
 description: >-
   MCP server for the Danish school platform Aula. Exposes aula.discover,
@@ -7,7 +7,7 @@ description: >-
   conversation agent (Anthropic / OpenAI / Ollama / etc.) can call —
   including via Voice. Point HA's official `mcp` (client) integration
   at http://homeassistant.local:7878/sse after install.
-url: "https://github.com/Casperjuel/aula-mcp"
+url: "https://github.com/kristianlist/aula-mcp"
 arch:
   - amd64
   - aarch64
