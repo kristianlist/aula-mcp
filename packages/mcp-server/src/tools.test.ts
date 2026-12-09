@@ -910,3 +910,73 @@ describe('sensitive gate on get_thread, get_attachment and notifications', () =>
     expect(JSON.stringify(await call(bare, {}))).not.toContain('C-hemmelig');
   });
 });
+
+describe('attachment tools only reach Aula files', () => {
+  type Handler = (a: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }>;
+
+  function tool(name: string): Handler {
+    const handlers = new Map<string, Handler>();
+    const server = {
+      registerTool(n: string, _c: unknown, fn: Handler) {
+        handlers.set(n, fn);
+      },
+    };
+    const context = {
+      async getClient() {
+        return {};
+      },
+      async getGuardianUserId() {
+        return '5000';
+      },
+    };
+    // biome-ignore lint/suspicious/noExplicitAny: structural stubs for McpServer/AulaContext
+    registerTools(server as any, context as any);
+    const h = handlers.get(name);
+    if (!h) throw new Error(`${name} was not registered`);
+    return h;
+  }
+
+  async function call(h: Handler, args: Record<string, unknown>): Promise<unknown> {
+    return JSON.parse((await h(args)).content[0]?.text ?? 'null');
+  }
+
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  test('posts.get_attachment refuses a non-Aula URL without fetching it', async () => {
+    let fetched = false;
+    globalThis.fetch = (async () => {
+      fetched = true;
+      return new Response('x');
+    }) as unknown as typeof fetch;
+    const out = await call(tool('aula.posts.get_attachment'), {
+      postId: 1,
+      url: 'https://192.168.1.11:8123/api/states',
+      filename: 'x.pdf',
+    });
+    expect(out).toMatchObject({ error: 'attachment_host_not_allowed', host: '192.168.1.11' });
+    expect(fetched).toBe(false);
+  });
+
+  test('posts.get_attachment does not follow a redirect off Aula', async () => {
+    let init: RequestInit | undefined;
+    globalThis.fetch = (async (_url: string, i?: RequestInit) => {
+      init = i;
+      return new Response(null, { status: 302, headers: { location: 'https://evil.example/' } });
+    }) as unknown as typeof fetch;
+    const out = await call(tool('aula.posts.get_attachment'), {
+      postId: 1,
+      url: 'https://media-prod.aula.dk/x.pdf?Signature=a',
+      filename: 'x.pdf',
+    });
+    expect(init?.redirect).toBe('manual');
+    expect(out).toMatchObject({ error: 'attachment_redirect_refused', httpStatus: 302 });
+  });
+
+  test('extract_pdf_text refuses a path outside the attachments folder', async () => {
+    const out = await call(tool('aula.utils.extract_pdf_text'), { path: '/etc/hostname' });
+    expect(out).toMatchObject({ ok: false, error: 'path_not_allowed' });
+  });
+});

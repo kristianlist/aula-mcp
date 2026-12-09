@@ -737,7 +737,7 @@ describe('MCP server: tools/call(aula.messages.get_attachment)', () => {
     stubFetch(() => new Response('%PDF-1.7 nyhed'));
     const out = await harness.call(29, 'aula.posts.get_attachment', {
       postId: 314,
-      url: 'https://cdn.test/post-attachment',
+      url: 'https://media-prod.aula.dk/post-attachment',
       filename: 'Sommerfest program.pdf',
     });
     expect(out.ok).toBe(true);
@@ -745,7 +745,7 @@ describe('MCP server: tools/call(aula.messages.get_attachment)', () => {
     expect(out.bytes).toBe(14);
     // The posts tool has no mediaType to pass, so the key stays off.
     expect('mediaType' in out).toBe(false);
-    expect(requested).toEqual(['https://cdn.test/post-attachment']);
+    expect(requested).toEqual(['https://media-prod.aula.dk/post-attachment']);
   });
 
   test('keeps Danish letters in the on-disk filename', async () => {
@@ -755,7 +755,7 @@ describe('MCP server: tools/call(aula.messages.get_attachment)', () => {
     stubFetch(() => new Response('%PDF-1.7'));
     const out = await harness.call(31, 'aula.posts.get_attachment', {
       postId: 42,
-      url: 'https://cdn.test/dansk',
+      url: 'https://media-prod.aula.dk/dansk',
       filename: 'Bålhytten på Ærø - lørdag.pdf',
     });
     expect(out.ok).toBe(true);
@@ -768,7 +768,7 @@ describe('MCP server: tools/call(aula.messages.get_attachment)', () => {
     stubFetch(() => new Response('x'));
     const out = await harness.call(32, 'aula.posts.get_attachment', {
       postId: 42,
-      url: 'https://cdn.test/dansk',
+      url: 'https://media-prod.aula.dk/dansk',
       filename: '../Bålhytten/ø\u0000.pdf',
     });
     expect(out.path).toBe(join(dir, 'post-42-.._Bålhytten_ø_.pdf'));
@@ -779,7 +779,7 @@ describe('MCP server: tools/call(aula.messages.get_attachment)', () => {
     stubFetch(() => new Response('gone', { status: 404 }));
     const out = await harness.call(30, 'aula.posts.get_attachment', {
       postId: 314,
-      url: 'https://cdn.test/post-attachment',
+      url: 'https://media-prod.aula.dk/post-attachment',
       filename: 'Sommerfest program.pdf',
     });
     expect(out.error).toBe('download_failed');

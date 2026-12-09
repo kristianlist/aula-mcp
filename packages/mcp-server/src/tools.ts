@@ -4,7 +4,6 @@
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TokenStoreError } from '@aula-mcp/aula-auth';
 import type { AulaPost, PostAttachment, ThreadMessage } from '@aula-mcp/aula-client';
@@ -20,6 +19,12 @@ import {
 } from '@aula-mcp/aula-client';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import {
+  attachmentHosts,
+  attachmentsDir,
+  isAllowedAttachmentUrl,
+  resolveAttachmentPath,
+} from './attachment-guard.ts';
 import type { AulaContext } from './aula-context.ts';
 import { resolveCalendarRange, toCopenhagenIso } from './calendar-range.ts';
 import { GATED_CONTACT_FILTERS, gateContactList } from './contact-gate.ts';
@@ -67,8 +72,37 @@ async function downloadAttachmentToDisk(args: {
   /** Prefixed onto the on-disk name to keep sources from colliding. */
   prefix: string;
   mediaType?: string;
+  /**
+   * Set when the URL came from the model rather than straight from Aula
+   * (aula.posts.get_attachment): only Aula's own file hosts are fetched, and
+   * redirects are not followed, so the server can't be steered into fetching
+   * anything else.
+   */
+  restrictHost?: boolean;
 }): Promise<Record<string, unknown>> {
-  const res = await fetch(args.url);
+  if (args.restrictHost && !isAllowedAttachmentUrl(args.url)) {
+    let host = '';
+    try {
+      host = new URL(args.url).hostname;
+    } catch {
+      // not a URL at all; host stays empty
+    }
+    return {
+      error: 'attachment_host_not_allowed',
+      filename: args.filename,
+      host,
+      allowedHosts: attachmentHosts(),
+      hint: 'Pass the url exactly as aula.posts.list returned it. Extra hosts can be allowed with AULA_MCP_ATTACHMENT_HOSTS.',
+    };
+  }
+  const res = await fetch(args.url, args.restrictHost ? { redirect: 'manual' } : undefined);
+  if (args.restrictHost && res.status >= 300 && res.status < 400) {
+    return {
+      error: 'attachment_redirect_refused',
+      httpStatus: res.status,
+      filename: args.filename,
+    };
+  }
   if (!res.ok) {
     const body = (await res.text()).slice(0, 300);
     return { error: 'download_failed', httpStatus: res.status, filename: args.filename, body };
@@ -95,7 +129,7 @@ async function downloadAttachmentToDisk(args: {
     };
   }
 
-  const baseDir = process.env.AULA_MCP_ATTACHMENTS_DIR ?? join(tmpdir(), 'aula-attachments');
+  const baseDir = attachmentsDir();
   await mkdir(baseDir, { recursive: true });
   // `\w` is ASCII-only, so it mangled every Danish attachment it touched —
   // "Bålhytten.pdf" landed on disk as "B_lhytten.pdf". Match Unicode letters
@@ -1611,6 +1645,7 @@ export function registerTools(server: McpServer, context: AulaContext): void {
           url: args.url,
           filename: args.filename,
           prefix: `post-${args.postId}`,
+          restrictHost: true,
         }),
       );
     },
@@ -1628,14 +1663,26 @@ export function registerTools(server: McpServer, context: AulaContext): void {
     {
       title: 'Extract text from a local PDF file',
       description:
-        'Read a PDF from a local absolute path — typically one returned by ' +
-        'aula.posts.get_attachment or aula.messages.get_attachment — and ' +
-        'return its text so it can be read or summarised.',
+        'Read a PDF that aula.posts.get_attachment or aula.messages.get_attachment ' +
+        'downloaded — pass the `path` they returned — and return its text so it ' +
+        'can be read or summarised. Only files in the attachments folder can be read.',
       inputSchema: {
-        path: z.string().describe('Absolute local path to the PDF.'),
+        path: z.string().describe('The `path` a get_attachment tool returned.'),
       },
     },
     async (args) => {
+      // The path comes from the model, so only the download folder is readable:
+      // a crafted Aula post must not be able to point this at other files.
+      const path = await resolveAttachmentPath(args.path);
+      if (!path) {
+        return jsonContent({
+          ok: false,
+          error: 'path_not_allowed',
+          message:
+            'Only files downloaded by aula.posts.get_attachment or ' +
+            'aula.messages.get_attachment can be read. Pass the `path` they returned.',
+        });
+      }
       let parser: { getText(): Promise<PdfTextResult>; destroy?(): Promise<void> } | undefined;
       try {
         const { PDFParse } = (await import('pdf-parse')) as unknown as {
@@ -1646,7 +1693,7 @@ export function registerTools(server: McpServer, context: AulaContext): void {
             destroy?(): Promise<void>;
           };
         };
-        parser = new PDFParse({ data: await readFile(args.path) });
+        parser = new PDFParse({ data: await readFile(path) });
         const result = await parser.getText();
         return jsonContent({
           ok: true,
