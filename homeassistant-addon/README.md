@@ -28,7 +28,8 @@ etc.) gets every `aula.*` tool — including for voice queries like
 5. If MitID returns multiple identities (rare — typically only parents with
    several login routes), pick the one your school knows you by.
 6. On success the page flips to *"Logget ind"* and the tokens are persisted
-   encrypted in `/config/aula-mcp/` automatically.
+   encrypted in the add-on's own config folder (`/addon_configs/<id>_aula_mcp/aula-mcp/`
+   on the host) automatically.
 
 The whole flow happens inside HA's Ingress proxy — your browser never leaves
 the HA UI, and the MitID-app talks to nemlog-in.dk directly. The add-on only
@@ -44,7 +45,7 @@ git clone https://github.com/Casperjuel/aula-mcp.git && cd aula-mcp
 pnpm install
 pnpm aula login                            # MitID QR-code flow on workstation
 pnpm aula tokens export ./aula-bundle      # writes tokens.json + .key
-scp aula-bundle/tokens.json aula-bundle/.key homeassistant:/config/aula-mcp/
+scp aula-bundle/tokens.json aula-bundle/.key homeassistant:/addon_configs/<id>_aula_mcp/aula-mcp/
 ```
 
 The encrypted bundle is interchangeable — the add-on picks it up on next

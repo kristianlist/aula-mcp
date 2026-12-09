@@ -77,7 +77,8 @@ Når repository'et er tilføjet:
 
 ## Log ind med MitID
 
-aula-mcp gemmer OAuth-tokens lokalt i `/config/aula-mcp/` (krypteret med
+aula-mcp gemmer OAuth-tokens lokalt i add-on'ens egen konfig-mappe
+(`/addon_configs/<id>_aula_mcp/aula-mcp/` på værten, krypteret med
 AES-256-GCM). Tokens hentes via MitID-flow'et én gang; refresh sker derefter
 automatisk så længe Aula accepterer det.
 
@@ -117,11 +118,12 @@ pnpm aula login                         # MitID QR-flow på workstation
 pnpm aula tokens export ./aula-bundle   # → aula-bundle/tokens.json + .key
 ```
 
-Kopiér de to filer ind i HA's `/config/aula-mcp/`:
+Kopiér de to filer ind i add-on'ens egen mappe, `/addon_configs/<id>_aula_mcp/aula-mcp/`
+(`<id>` står foran `_aula_mcp` i mappenavnet under `/addon_configs/`):
 
 ```sh
 # SSH'd HA (Studio Code Server add-on eller File editor add-on virker også)
-scp aula-bundle/tokens.json aula-bundle/.key homeassistant:/config/aula-mcp/
+scp aula-bundle/tokens.json aula-bundle/.key homeassistant:/addon_configs/<id>_aula_mcp/aula-mcp/
 ```
 
 Genstart add-on'en. Bundle'en er bytte-bar — næste login via UI'en
