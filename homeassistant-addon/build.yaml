@@ -5,6 +5,8 @@
 # and letting Supervisor swap the base per-arch would defeat that.
 #
 # To pin the add-on to a specific tag instead of `main`, set AULA_MCP_REF below
-# (e.g. `AULA_MCP_REF: "v1.3.0"`).
+# (e.g. `AULA_MCP_REF: "v1.3.0"`). A fork also sets AULA_MCP_REPO to its own
+# clone URL, so the add-on builds the fork's code.
 args:
   AULA_MCP_REF: main
+  AULA_MCP_REPO: https://github.com/Casperjuel/aula-mcp.git

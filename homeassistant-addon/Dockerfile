@@ -40,6 +40,9 @@
 FROM node:24-bookworm-slim
 
 ARG AULA_MCP_REF=main
+# Which repository to clone. A fork sets its own URL in build.yaml so the
+# add-on it publishes builds the fork's code, not upstream's.
+ARG AULA_MCP_REPO=https://github.com/Casperjuel/aula-mcp.git
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git jq ca-certificates \
@@ -62,8 +65,7 @@ RUN corepack enable \
 
 WORKDIR /app
 
-RUN git clone --depth 1 --branch "${AULA_MCP_REF}" \
-  https://github.com/Casperjuel/aula-mcp.git .
+RUN git clone --depth 1 --branch "${AULA_MCP_REF}" "${AULA_MCP_REPO}" .
 
 RUN pnpm install --frozen-lockfile
 
