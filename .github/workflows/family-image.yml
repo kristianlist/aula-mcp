@@ -1,0 +1,32 @@
+# Tests the family server and publishes its image to ghcr.io/<owner>/aula-family.
+name: family image
+on:
+  push:
+    tags: ["family-v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: npm install -g pnpm@11.1.3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck && pnpm lint && pnpm test
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aula-family:${GITHUB_REF_NAME#family-v}"
+          docker build -f family/Dockerfile -t "$image" .
+          docker push "$image"
