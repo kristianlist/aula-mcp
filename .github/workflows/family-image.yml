@@ -28,5 +28,6 @@ jobs:
           password: ${{ github.token }}
       - run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/aula-family:${GITHUB_REF_NAME#family-v}"
-          docker build -f family/Dockerfile -t "$image" .
+          docker build -f family/Dockerfile --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" -t "$image" .
           docker push "$image"
